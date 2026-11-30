@@ -145,12 +145,35 @@
     .themes { display: grid; grid-template-columns: max-content 1fr max-content; gap: 8px 10px; align-items: center; font-size: 14px; }
     .themes .bar { height: 10px; border-radius: 999px; background: var(--dawn); min-width: 10px; }
     .themes .n { color: var(--muted); font-size: 13px; }
+    .cal .day { position: relative; }
+    .cal .day.g::after { content: ""; position: absolute; right: 3px; top: 3px; width: 8px; height: 8px; border-radius: 50%; background: #f59a84; }
+    /* Quote of the day */
+    .qotd { background: var(--quote-bg); border: none; }
+    .qotd p { margin: 0; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 17px; }
+    .qotd .author { color: var(--quote-ink); }
+    .qotd h2 { color: var(--quote-ink); }
+    /* Gratitude */
+    .grateful { border-top: 4px solid #f9b9a7; }
+    .grateful h2 { color: #b4553f; }
+    .grateful ol { margin: 0; padding-left: 22px; }
+    .grateful li { margin-bottom: 8px; }
+    .grateful input {
+      width: 100%; padding: 9px 12px; font: inherit; color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; background: var(--field);
+    }
+    .grateful input:focus { outline: 2px solid #f59a84; outline-offset: 1px; border-color: transparent; }
+    .grateful button { background: #ffe3da; }
+    .saved { color: var(--muted); font-size: 14px; margin-left: 10px; }
+    .past-gratitude { margin-top: 14px; }
+    .past-gratitude ul { margin-top: 6px; }
   </style>
 </head>
 <body>
   <main class="wrap">
     <h1>Stoicly</h1>
     <p class="sub">Reflect like a Stoic. Focus on what you can control.</p>
+
+    <section class="card qotd" id="qotd"></section>
 
     <form class="card" id="form">
       <label for="challenge">What's weighing on you today?</label>
@@ -162,9 +185,21 @@
 
     <section class="card hidden ph-mask ph-no-capture" id="result"></section>
 
+    <form class="card grateful ph-mask ph-no-capture" id="gratitude-form">
+      <h2>Three good things today</h2>
+      <label for="g1">What are you grateful for today?</label>
+      <ol>
+        <li><input id="g1" maxlength="140" placeholder="e.g. A long call with my sister" /></li>
+        <li><input id="g2" maxlength="140" placeholder="e.g. Sunlight on my walk to class" /></li>
+        <li><input id="g3" maxlength="140" placeholder="e.g. Finishing the problem set" /></li>
+      </ol>
+      <button type="submit" id="gratitude-save">Save</button><span class="saved" id="gratitude-status"></span>
+      <div id="past-gratitude" class="past-gratitude"></div>
+    </form>
+
     <section class="card ph-mask ph-no-capture" id="progress">
       <h2>Your practice</h2>
-      <p class="date">Reflect to start your calendar. Each day you reflect fills in a square.</p>
+      <p class="date">Reflect or save three good things to start your calendar. Each day you show up fills in.</p>
     </section>
 
     <section class="card">
@@ -298,7 +333,8 @@
 
     function renderProgress(items) {
       const box = document.getElementById("progress");
-      if (!items.length) return;
+      const gratefulDays = new Set(readGratitude().map((g) => g.date));
+      if (!items.length && !gratefulDays.size) return;
       const perDay = {};
       items.forEach((r) => { const k = dayKey(new Date(r.created_at)); perDay[k] = (perDay[k] || 0) + 1; });
 
@@ -308,21 +344,26 @@
       start.setDate(today.getDate() - ((today.getDay() + 6) % 7) - 7 * (WEEKS - 1));
       const cal = el("div", null, "cal");
       ["M", "T", "W", "T", "F", "S", "S"].forEach((d) => cal.appendChild(el("span", d, "dow")));
-      let days = 0, total = 0;
+      let days = 0, total = 0, gDays = 0;
       for (let i = 0; i < WEEKS * 7; i++) {
         const d = new Date(start); d.setDate(start.getDate() + i);
         const n = d > today ? 0 : perDay[dayKey(d)] || 0;
-        const cls = "day" + (d > today ? " future" : n >= 2 ? " r2" : n ? " r1" : "") + (d.getTime() === today.getTime() ? " today" : "");
+        const g = d <= today && gratefulDays.has(dayKey(d));
+        const cls = "day" + (d > today ? " future" : n >= 2 ? " r2" : n ? " r1" : "") + (g ? " g" : "") + (d.getTime() === today.getTime() ? " today" : "");
         const cell = el("span", null, cls);
-        const label = d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + (n ? `: ${n} reflection${n > 1 ? "s" : ""}` : "");
+        const parts = [n ? `${n} reflection${n > 1 ? "s" : ""}` : "", g ? "gratitude" : ""].filter(Boolean);
+        const label = d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + (parts.length ? ": " + parts.join(", ") : "");
         cell.title = label;
         cell.setAttribute("aria-label", label);
         cal.appendChild(cell);
         if (n) { days++; total += n; }
+        if (g) gDays++;
       }
       const legend = el("div", null, "legend");
-      [["#d9ccfa", "1 reflection"], ["#a98ff0", "2+"]].forEach(([color, text]) => {
-        const s = el("span", text); const dot = el("i"); dot.style.background = color; s.prepend(dot); legend.appendChild(s);
+      [["#d9ccfa", "1 reflection"], ["#a98ff0", "2+"], ["#f59a84", "Gratitude"]].forEach(([color, text]) => {
+        const s = el("span", text); const dot = el("i"); dot.style.background = color;
+        if (text === "Gratitude") dot.style.borderRadius = "50%";
+        s.prepend(dot); legend.appendChild(s);
       });
       const calCol = el("div");
       calCol.append(cal, legend);
@@ -332,7 +373,7 @@
       items.forEach((r) => { const t = themeOf(r); if (t) counts[t] = (counts[t] || 0) + 1; });
       const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6);
       const themeCol = el("div");
-      themeCol.appendChild(el("h2", "What you've worked through"));
+      if (top.length) themeCol.appendChild(el("h2", "What you've worked through"));
       const chart = el("div", null, "themes");
       top.forEach(([label, n]) => {
         const bar = el("div", null, "bar");
@@ -341,13 +382,72 @@
       });
       themeCol.appendChild(chart);
 
-      const summary = total
-        ? `${total} reflection${total > 1 ? "s" : ""} on ${days} day${days > 1 ? "s" : ""} in the last ${WEEKS} weeks.`
-        : `No reflections in the last ${WEEKS} weeks yet.`;
+      let summary = total
+        ? `${total} reflection${total > 1 ? "s" : ""} on ${days} day${days > 1 ? "s" : ""} in the last ${WEEKS} weeks`
+        : `No reflections in the last ${WEEKS} weeks yet`;
+      if (gDays) summary += ` · gratitude on ${gDays} day${gDays > 1 ? "s" : ""}`;
+      summary += ".";
       const layout = el("div", null, "practice");
       layout.append(calCol, themeCol);
       box.replaceChildren(el("h2", "Your practice"), el("p", summary, "summary"), layout);
     }
+
+    // ---- Quote of the day: same verified quote for everyone on a given date (no AI call) ----
+    function renderQuoteOfTheDay() {
+      const ids = Object.keys(QUOTES).sort();
+      const now = new Date();
+      const dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+      const q = QUOTES[ids[dayNumber % ids.length]];
+      const p = el("p", "“" + q.text + "”");
+      p.appendChild(el("span", "— " + q.author + ", " + q.source, "author"));
+      document.getElementById("qotd").replaceChildren(el("h2", "Today's Stoic thought"), p);
+    }
+
+    // ---- Gratitude: three good things per day, kept only in this browser (one entry per day) ----
+    const GRATITUDE_KEY = "stoicly.gratitude";
+    const MAX_GRATITUDE = 365;
+    const gratitudeForm = document.getElementById("gratitude-form");
+    const gratitudeInputs = ["g1", "g2", "g3"].map((id) => document.getElementById(id));
+    const gratitudeStatus = document.getElementById("gratitude-status");
+
+    function readGratitude() {
+      try { return JSON.parse(localStorage.getItem(GRATITUDE_KEY)) || []; } catch { return []; }
+    }
+
+    function renderGratitude() {
+      const all = readGratitude();
+      const todays = all.find((g) => g.date === dayKey(new Date()));
+      if (todays) {
+        gratitudeInputs.forEach((input, i) => { input.value = todays.items[i] || ""; });
+        gratitudeStatus.textContent = "Saved for today. Edit and save again anytime.";
+      }
+      const past = all.filter((g) => g !== todays).slice(0, 3);
+      const box = document.getElementById("past-gratitude");
+      box.replaceChildren();
+      if (past.length) box.appendChild(el("h2", "Earlier"));
+      past.forEach((g) => {
+        const d = el("details");
+        const [y, m, day] = g.date.split("-").map(Number);
+        d.append(
+          el("summary", new Date(y, m - 1, day).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }), "date"),
+          list(g.items)
+        );
+        box.appendChild(d);
+      });
+    }
+
+    gratitudeForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const items = gratitudeInputs.map((input) => input.value.trim()).filter(Boolean);
+      if (!items.length) { gratitudeStatus.textContent = "Add at least one thing first."; return; }
+      const today = dayKey(new Date());
+      const all = [{ date: today, items, saved_at: new Date().toISOString() }, ...readGratitude().filter((g) => g.date !== today)]
+        .slice(0, MAX_GRATITUDE);
+      try { localStorage.setItem(GRATITUDE_KEY, JSON.stringify(all)); } catch { /* private mode: won't persist */ }
+      track("gratitude_logged", { items_count: items.length });  // count only, never the text
+      renderGratitude();
+      renderProgress(readHistory());
+    });
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -381,6 +481,8 @@
       }
     });
 
+    renderQuoteOfTheDay();
+    renderGratitude();
     loadHistory();
   </script>
 </body>

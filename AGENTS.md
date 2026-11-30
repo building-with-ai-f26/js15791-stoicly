@@ -22,7 +22,7 @@ tests/                 Build 4 verification guidance (no automated tests yet)
 journal/               Optional weekly working notes
 ```
 
-**Request flow (one reflection):** browser form → `POST /api/reflect` (`app.py`) → `ask_model()` calls Claude with the system prompt + a `Reflection` schema (structured outputs; `quote_id` is an enum of `quotes.py` keys) → JSON reply is validated, the quote id's exact text/author/source are added (the id is kept for the themes chart), and returned (nothing is stored on the server) → `templates/index.html` renders it and saves it to `localStorage` (`stoicly.history`, max 100). The "Your practice" card (8-week calendar + themes chart, labels from `quotes.py` passed into the page) is built only from that history; it has no streak counter, since gamification is a PRD non-goal. Before any of this, `rate_limited()` checks 5/min + 30/day per visitor IP and a site-wide daily cap (`GLOBAL_DAILY_LIMIT`, default 500) and returns 429 if exceeded.
+**Request flow (one reflection):** browser form → `POST /api/reflect` (`app.py`) → `ask_model()` calls Claude with the system prompt + a `Reflection` schema (structured outputs; `quote_id` is an enum of `quotes.py` keys) → JSON reply is validated, the quote id's exact text/author/source are added (the id is kept for the themes chart), and returned (nothing is stored on the server) → `templates/index.html` renders it and saves it to `localStorage` (`stoicly.history`, max 100). The "Your practice" card (8-week calendar + themes chart, labels from `quotes.py` passed into the page) is built only from that history; it has no streak counter, since gamification is a PRD non-goal. Gratitude entries ("Three good things today", one per day) live in `localStorage` `stoicly.gratitude` (max 365) and show as peach dots on the same calendar. "Today's Stoic thought" picks a verified quote by date, with no AI call. Before any of this, `rate_limited()` checks 5/min + 30/day per visitor IP and a site-wide daily cap (`GLOBAL_DAILY_LIMIT`, default 500) and returns 429 if exceeded.
 
 ## 3. Setup & Run
 1. **Requirements:** Python 3.10+, an Anthropic API key (console.anthropic.com → Settings → API Keys).
@@ -36,7 +36,7 @@ journal/               Optional weekly working notes
 
 ## 4. Analytics (PostHog)
 - One PostHog project (US cloud) is used by both the Product Page (`docs/index.html`) and the local app (`templates/index.html`). The `phc_…` project token is public by design; never add a personal API key (`phx_…`).
-- **App events:** `$pageview` (automatic), `reflection_submitted` (`entry_length`), `reflection_received` (`latency_ms`), `reflection_failed` (`error`), `reflection_rated` (`rating`: helpful / generic / preachy), `past_reflection_opened`. Product Page: `$pageview`, `clicked_try_product`.
+- **App events:** `$pageview` (automatic), `reflection_submitted` (`entry_length`), `reflection_received` (`latency_ms`), `reflection_failed` (`error`), `reflection_rated` (`rating`: helpful / generic / preachy), `past_reflection_opened`, `gratitude_logged` (`items_count` only, never the text). Product Page: `$pageview`, `clicked_try_product`.
 - **Privacy:** never put journal text or AI replies in event properties. The result card and history carry `ph-mask` (masked in replays) and `ph-no-capture` (autocapture ignores clicks there; otherwise it records the clicked text, e.g. a history summary). Replays also mask all inputs. Both pages tell visitors they are recorded.
 
 ## 5. Shipping (deploy to Render)
