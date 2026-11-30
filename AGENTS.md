@@ -22,7 +22,7 @@ tests/                 Build 4 verification guidance (no automated tests yet)
 journal/               Optional weekly working notes
 ```
 
-**Request flow (one reflection):** browser form → `POST /api/reflect` (`app.py`) → `ask_model()` calls Claude with the system prompt + a `Reflection` schema (structured outputs; `quote_id` is an enum of `quotes.py` keys) → JSON reply is validated, the quote id is swapped for its exact text/author/source, and returned (nothing is stored on the server) → `templates/index.html` renders it and saves it to `localStorage` (`stoicly.history`, max 100). Before any of this, `rate_limited()` checks 5/min + 30/day per visitor IP and a site-wide daily cap (`GLOBAL_DAILY_LIMIT`, default 500) and returns 429 if exceeded.
+**Request flow (one reflection):** browser form → `POST /api/reflect` (`app.py`) → `ask_model()` calls Claude with the system prompt + a `Reflection` schema (structured outputs; `quote_id` is an enum of `quotes.py` keys) → JSON reply is validated, the quote id's exact text/author/source are added (the id is kept for the themes chart), and returned (nothing is stored on the server) → `templates/index.html` renders it and saves it to `localStorage` (`stoicly.history`, max 100). The "Your practice" card (8-week calendar + themes chart, labels from `quotes.py` passed into the page) is built only from that history; it has no streak counter, since gamification is a PRD non-goal. Before any of this, `rate_limited()` checks 5/min + 30/day per visitor IP and a site-wide daily cap (`GLOBAL_DAILY_LIMIT`, default 500) and returns 429 if exceeded.
 
 ## 3. Setup & Run
 1. **Requirements:** Python 3.10+, an Anthropic API key (console.anthropic.com → Settings → API Keys).

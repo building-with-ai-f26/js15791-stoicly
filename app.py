@@ -136,14 +136,16 @@ def ask_model(challenge):
     if response.parsed_output is None:  # e.g. the model declined or was cut off
         raise ValueError(f"No reflection returned (stop_reason={response.stop_reason})")
     reflection = response.parsed_output.model_dump()
-    quote = QUOTES[reflection.pop("quote_id")]  # fill in exact wording + source
+    quote = QUOTES[reflection["quote_id"]]  # fill in exact wording + source (id kept for the themes chart)
     reflection.update(quote=quote["text"], quote_author=quote["author"], quote_source=quote["source"])
     return reflection
 
 
 @app.get("/")
 def home():
-    return render_template("index.html")
+    # The page gets the verified quotes (no "theme" prompt text) to label the themes chart.
+    quotes = {qid: {k: q[k] for k in ("text", "author", "source", "label")} for qid, q in QUOTES.items()}
+    return render_template("index.html", quotes=quotes)
 
 
 @app.post("/api/reflect")

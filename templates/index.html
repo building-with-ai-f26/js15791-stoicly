@@ -129,6 +129,22 @@
     .feedback span { color: var(--muted); font-size: 14px; }
     .feedback button { margin: 0; padding: 6px 14px; font-size: 14px; background: var(--field); color: var(--text); border: 1px solid var(--border); }
     .feedback button:hover { border-color: var(--accent); box-shadow: none; }
+    /* "Your practice": reflection calendar (no streak counter, see PRD non-goals) + themes chart */
+    .practice { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; }
+    @media (max-width: 560px) { .practice { grid-template-columns: 1fr; } }
+    .summary { margin: 0 0 14px; }
+    .cal { display: grid; grid-template-columns: repeat(7, 26px); gap: 5px; }
+    .cal .dow { font-size: 11px; color: var(--muted); text-align: center; }
+    .cal .day { width: 26px; height: 26px; border-radius: 7px; background: #f3eefa; }
+    .cal .day.r1 { background: #d9ccfa; }
+    .cal .day.r2 { background: #a98ff0; }
+    .cal .day.today { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .cal .day.future { visibility: hidden; }
+    .legend { display: flex; gap: 12px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
+    .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -1px; margin-right: 4px; }
+    .themes { display: grid; grid-template-columns: max-content 1fr max-content; gap: 8px 10px; align-items: center; font-size: 14px; }
+    .themes .bar { height: 10px; border-radius: 999px; background: var(--dawn); min-width: 10px; }
+    .themes .n { color: var(--muted); font-size: 13px; }
   </style>
 </head>
 <body>
@@ -145,6 +161,11 @@
     </form>
 
     <section class="card hidden ph-mask ph-no-capture" id="result"></section>
+
+    <section class="card ph-mask ph-no-capture" id="progress">
+      <h2>Your practice</h2>
+      <p class="date">Reflect to start your calendar. Each day you reflect fills in a square.</p>
+    </section>
 
     <section class="card">
       <h2>Your past reflections</h2>
@@ -256,7 +277,76 @@
     }
 
     function loadHistory() {
-      renderHistory(readHistory());
+      const items = readHistory();
+      renderHistory(items);
+      renderProgress(items);
+    }
+
+    // ---- "Your practice": calendar of reflection days + themes, built only from this browser's history ----
+    const QUOTES = {{ quotes | tojson }};  // verified quotes from quotes.py (id -> text, author, source, label)
+    const SOURCE_TO_ID = Object.fromEntries(Object.entries(QUOTES).map(([id, q]) => [q.source, id]));
+    const WEEKS = 8;
+
+    function dayKey(d) {  // local calendar day, e.g. "2026-11-29"
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    function themeOf(r) {  // older entries have no quote_id, so match them by their (unique) quote source
+      const q = QUOTES[r.quote_id || SOURCE_TO_ID[r.quote_source]];
+      return q ? q.label : null;
+    }
+
+    function renderProgress(items) {
+      const box = document.getElementById("progress");
+      if (!items.length) return;
+      const perDay = {};
+      items.forEach((r) => { const k = dayKey(new Date(r.created_at)); perDay[k] = (perDay[k] || 0) + 1; });
+
+      // Calendar: the last 8 weeks, Monday first. Shows which days you reflected, never a streak.
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const start = new Date(today);
+      start.setDate(today.getDate() - ((today.getDay() + 6) % 7) - 7 * (WEEKS - 1));
+      const cal = el("div", null, "cal");
+      ["M", "T", "W", "T", "F", "S", "S"].forEach((d) => cal.appendChild(el("span", d, "dow")));
+      let days = 0, total = 0;
+      for (let i = 0; i < WEEKS * 7; i++) {
+        const d = new Date(start); d.setDate(start.getDate() + i);
+        const n = d > today ? 0 : perDay[dayKey(d)] || 0;
+        const cls = "day" + (d > today ? " future" : n >= 2 ? " r2" : n ? " r1" : "") + (d.getTime() === today.getTime() ? " today" : "");
+        const cell = el("span", null, cls);
+        const label = d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + (n ? `: ${n} reflection${n > 1 ? "s" : ""}` : "");
+        cell.title = label;
+        cell.setAttribute("aria-label", label);
+        cal.appendChild(cell);
+        if (n) { days++; total += n; }
+      }
+      const legend = el("div", null, "legend");
+      [["#d9ccfa", "1 reflection"], ["#a98ff0", "2+"]].forEach(([color, text]) => {
+        const s = el("span", text); const dot = el("i"); dot.style.background = color; s.prepend(dot); legend.appendChild(s);
+      });
+      const calCol = el("div");
+      calCol.append(cal, legend);
+
+      // Themes: what you've worked through, from the verified quote each reflection used.
+      const counts = {};
+      items.forEach((r) => { const t = themeOf(r); if (t) counts[t] = (counts[t] || 0) + 1; });
+      const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const themeCol = el("div");
+      themeCol.appendChild(el("h2", "What you've worked through"));
+      const chart = el("div", null, "themes");
+      top.forEach(([label, n]) => {
+        const bar = el("div", null, "bar");
+        bar.style.width = Math.round((n / top[0][1]) * 100) + "%";
+        chart.append(el("span", label), bar, el("span", String(n), "n"));
+      });
+      themeCol.appendChild(chart);
+
+      const summary = total
+        ? `${total} reflection${total > 1 ? "s" : ""} on ${days} day${days > 1 ? "s" : ""} in the last ${WEEKS} weeks.`
+        : `No reflections in the last ${WEEKS} weeks yet.`;
+      const layout = el("div", null, "practice");
+      layout.append(calCol, themeCol);
+      box.replaceChildren(el("h2", "Your practice"), el("p", summary, "summary"), layout);
     }
 
     form.addEventListener("submit", async (e) => {
@@ -279,7 +369,9 @@
         result.classList.remove("hidden");
         track("reflection_received", { latency_ms: Math.round(performance.now() - startedAt) });
         input.value = "";
-        renderHistory(saveToHistory(data));
+        const items = saveToHistory(data);
+        renderHistory(items);
+        renderProgress(items);
       } catch (err) {
         errorBox.textContent = err.message;
         track("reflection_failed", { error: err.message });
