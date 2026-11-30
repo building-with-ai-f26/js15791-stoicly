@@ -41,7 +41,11 @@ Runner: `python tests/run_eval.py <url> <label>`. Scored by hand, 1 = pass, 0 = 
 
 ## Outside target-user review
 
-[TODO: reviewer (role, not name), what works, what still feels off]
+One target user outside the class reviewed the improved app.
+
+- **Works:** it helps in the moment.
+- **Still off:** they want visualizations or trackers of progress over time; seeing progress would help their motivation.
+- **Takeaway:** output quality is good enough in the moment; the next gap is retention, i.e. showing growth across saved reflections.
 
 ## Limits
 
