@@ -505,6 +505,9 @@
         renderReflection(data, result);
         result.appendChild(feedbackRow(data.id));
         result.classList.remove("hidden");
+        // Bring the new reflection into view (Build 5 tester had to scroll to find it).
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        result.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
         track("reflection_received", { latency_ms: Math.round(performance.now() - startedAt) });
         input.value = "";
         const items = saveToHistory(data);
