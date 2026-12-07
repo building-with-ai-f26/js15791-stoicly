@@ -40,7 +40,7 @@ journal/               Optional weekly working notes
 - **Privacy:** never put journal text or AI replies in event properties. The result card and history carry `ph-mask` (masked in replays) and `ph-no-capture` (autocapture ignores clicks there; otherwise it records the clicked text, e.g. a history summary). Replays also mask all inputs. Both pages tell visitors they are recorded.
 
 ## 5. Shipping (deploy to Render)
-Live app: https://js15791-stoicly.onrender.com (Render free tier, Web Service deployed from the **public repo URL**: the class GitHub org hasn't approved the Render GitHub app, so there is **no auto-deploy**). Product Page: GitHub Pages from `main` `/docs`.
+Live app: https://js15791-stoicly.onrender.com (Render free tier, Web Service deployed from the **public repo URL**). **Deploy mode is uncertain:** Render's Events showed *Auto-Deploy* for pushes from Nov 29 on, and a rollback attempt on Dec 7 warned that auto-deploy would be switched off. Check Render → Settings → Build & Deploy before assuming either way, and treat every push to `main` as possibly going live. Product Page: GitHub Pages from `main` `/docs`.
 
 **First-time setup (human does this once):** Render → **New → Web Service → Public Git Repository** → `https://github.com/building-with-ai-f26/js15791-stoicly`, branch `main`, runtime Python 3, build `pip install -r requirements.txt`, start `gunicorn app:app --bind 0.0.0.0:$PORT --timeout 90`, instance Free; env vars `ANTHROPIC_API_KEY` (pasted only in Render) and `PYTHON_VERSION=3.13`. Then in the Anthropic Console set a monthly spend limit. (If the org later approves the Render GitHub app, `render.yaml` works as a Blueprint with auto-deploy.)
 
@@ -48,9 +48,9 @@ Live app: https://js15791-stoicly.onrender.com (Render free tier, Web Service de
 1. `git status` is clean and you are on `main` (or a branch that was reviewed and merged).
 2. Run checks: `python -c "import app"`; start gunicorn locally and submit one reflection; `pip-audit -r requirements.txt` shows no high-severity issues.
 3. Secret scan, must print nothing: `git grep -nE "sb_secret_|service_role|sk-or-|sk-ant-|sk-proj-|sk_live_" -- . ':!.env.example'`
-4. `git push origin main`, then **ask the human to click Render → js15791-stoicly → Manual Deploy → Deploy latest commit** (≈1–2 min) and wait for **Live**. Ask the human if it fails.
+4. `git push origin main`, then ask the human to check Render → js15791-stoicly → **Events**: if no new deploy started, click **Manual Deploy → Deploy latest commit** (≈1–2 min) and wait for **Live**. Ask the human if it fails.
 5. Smoke test the live URL: page loads on a phone, one reflection works, `curl -s https://js15791-stoicly.onrender.com/ | grep -cE "sk-ant-|sk-or-"` prints 0.
-6. **Rollback:** Render dashboard → the service → **Events** → pick the last good deploy → **Rollback**. Or `git revert <bad commit>` and push.
+6. **Rollback:** one-click Render **Events → Rollback** failed on Dec 7 ("could not roll back to deploy dep-…"), so don't rely on it. Use **Manual Deploy → Deploy a specific commit** with the last good commit, or `git revert <bad commit>`, push, and deploy. Neither has been timed yet.
 
 Keep gunicorn at **one worker** (the default): the rate limiter lives in memory, so more workers would each get their own limits.
 
@@ -74,3 +74,4 @@ Keep gunicorn at **one worker** (the default): the rate limiter lives in memory,
 8. **Never fill in numbers the human didn't give you.** (Build 2: the agent changed the logged hours from 1 to 1.5 without asking.) Hours, spend, tester counts and results in the build log come from the human; leave a clear `[TODO]` and ask.
 9. **Test the live URL, not just localhost.** (Build 3: the per-visitor rate limit passed locally but a faked `X-Forwarded-For` header bypassed it on Render.) Security checks count only when run against the deployed site.
 10. **Verify which server you are testing.** (Build 3: a rate-limit test hit a leftover dev server on port 5001 instead of the new gunicorn server.) Before testing, check `lsof -iTCP:<port> -sTCP:LISTEN` and stop stale servers.
+11. **Test the rollback, don't just document it.** (Build 5: the documented one-click Render rollback failed the first time it was tried.) Re-test the rollback path after any hosting change, and never fill in a rollback time that wasn't measured.
